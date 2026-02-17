@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Bloom Nearest Park Finder</title>
+<style>
+body { margin:0; font-family: Arial, sans-serif; background:#f4f6f8; }
+
+header {
+  background: linear-gradient(90deg,#0b1f2f,#102d44);
+  padding:20px 30px;
+  border-bottom:1px solid rgba(255,255,255,0.2);
+}
+
+.brand {
+  display:flex;
+  align-items:center;
+  gap:25px;
+}
+
+.brand img {
+  height:65px;
+  filter:brightness(0) invert(1);
+}
+
+.brand-title {
+  font-size:30px;
+  font-weight:600;
+  color:white;
+  letter-spacing:0.5px;
+}
+
+.container {
+  padding:40px;
+  max-width:900px;
+  margin:auto;
+}
+
+input {
+  padding:12px;
+  font-size:16px;
+  width:250px;
+}
+
+button {
+  padding:12px 18px;
+  font-size:16px;
+  margin-left:10px;
+  cursor:pointer;
+  background:#1a4f7a;
+  color:white;
+  border:none;
+  border-radius:4px;
+}
+
+button:hover { background:#153e60; }
+
+.result {
+  background:white;
+  padding:15px;
+  margin-top:12px;
+  border-radius:6px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.08);
+}
+
+.nearest {
+  border-left:6px solid #1a4f7a;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img src="https://i.imgur.com/0XKzn4T.png">
+    <div class="brand-title">Nearest Park Finder</div>
+  </div>
+</header>
+
+<div class="container">
+  <input type="text" id="postal" placeholder="Enter Postal Code (e.g. L1N 6L2)">
+  <button onclick="findParks()">Find Nearest Parks</button>
+  <div id="results"></div>
+</div>
+
+<script>
+const apiKey = "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImIxMTYwM2QyZGE5YTQxODE5MjQ0YTFiNWRiODU0MTdmIiwiaCI6Im11cm11cjY0In0=";
+
+const parks = [
+{ name:"Willow Lake", lat:42.8998, lon:-80.1233 },
+{ name:"Cayuga", lat:42.9583, lon:-79.8525 },
+{ name:"Flamborough", lat:43.3327, lon:-79.9712 },
+{ name:"Georgian Bay", lat:44.9000, lon:-79.8000 },
+{ name:"Sandbanks", lat:43.9153, lon:-77.2520 },
+{ name:"Turkey Point", lat:42.6993, lon:-80.3331 },
+{ name:"Arran Lake", lat:44.4370, lon:-80.9270 },
+{ name:"Blue Mountain", lat:44.5000, lon:-80.3167 },
+{ name:"Huntsville", lat:45.3269, lon:-79.2167 },
+{ name:"Ipperwash", lat:43.2600, lon:-81.8870 },
+{ name:"Penetanguishene", lat:44.7833, lon:-79.9333 },
+{ name:"Stratford", lat:43.3700, lon:-80.9820 },
+{ name:"Hay Bay", lat:44.2000, lon:-76.8667 }
+];
+
+async function findParks(){
+  const postal = document.getElementById("postal").value.replace(/\s/g,'').toUpperCase();
+  const fsa = postal.substring(0,3);
+
+  const geoRes = await fetch(`https://api.zippopotam.us/CA/${fsa}`);
+  if(!geoRes.ok){ alert("Invalid postal code"); return; }
+
+  const geoData = await geoRes.json();
+  const origin = [
+    parseFloat(geoData.places[0].longitude),
+    parseFloat(geoData.places[0].latitude)
+  ];
+
+  const locations = [origin, ...parks.map(p=>[p.lon,p.lat])];
+
+  const matrixRes = await fetch("https://api.openrouteservice.org/v2/matrix/driving-car",{
+    method:"POST",
+    headers:{
+      "Authorization":apiKey,
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({
+      locations:locations,
+      metrics:["distance"],
+      sources:[0],
+      destinations:parks.map((_,i)=>i+1)
+    })
+  });
+
+  const matrix = await matrixRes.json();
+  const distances = matrix.distances[0];
+
+  const results = parks.map((p,i)=>({
+    name:p.name,
+    km:(distances[i]/1000).toFixed(1)
+  }));
+
+  results.sort((a,b)=>a.km-b.km);
+
+  const resultsDiv=document.getElementById("results");
+  resultsDiv.innerHTML="";
+
+  results.forEach((r,i)=>{
+    resultsDiv.innerHTML+=`
+      <div class="result ${i===0?'nearest':''}">
+        <strong>${r.name}</strong><br>
+        ${r.km} km driving distance
+      </div>
+    `;
+  });
+}
+</script>
+
+</body>
+</html>
